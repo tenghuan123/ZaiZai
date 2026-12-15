@@ -58,7 +58,7 @@ export interface DesktopAPI {
     createOnce(input: CreateOnceInput): Promise<AppResult<Occurrence>>
     updateOnce(input: UpdateOnceInput): Promise<AppResult<Occurrence>>
     setPriority(ref: OccurrenceRef, priority: Priority): Promise<AppResult<Occurrence>>
-    setCompleted(ref: OccurrenceRef, completed: boolean): Promise<AppResult<CompletionResult>>
+    setCompleted(ref: OccurrenceRef, completed: boolean, confirmedDate?: string): Promise<AppResult<CompletionResult>>
     removeOccurrence(ref: OccurrenceRef): Promise<AppResult<Occurrence>>
     moveToToday(ref: OccurrenceRef): Promise<AppResult<Occurrence>>
   }

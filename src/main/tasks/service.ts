@@ -123,11 +123,16 @@ export class TaskService {
       return this.saveOccurrence({ ...item, priority: desired, priorityOverride: item.planId !== null }, clock)
     })
   }
-  setCompleted(ref: unknown, completed: unknown): CompletionResult {
+  setCompleted(ref: unknown, completed: unknown, confirmedDate?: unknown): CompletionResult {
     const desired = boolean(completed, 'completed')
     return this.write(clock => {
       const item = this.resolve(ref, clock)
       if (item.status === 'cancelled') throw new AppError('CONFLICT', '已取消的任务不能修改完成状态。')
+      if (desired && item.status === 'pending' && item.planId !== null && item.scheduledDate > clock.today &&
+          confirmedDate !== item.scheduledDate) {
+        throw new AppError('CONFLICT', '请先确认是否提前完成这次周期任务。')
+      }
+
       const changed = (item.status === 'completed') !== desired
       const carryover = changed && !desired && item.planId === null && item.scheduledDate < clock.today
       const date = carryover ? clock.today : item.scheduledDate

@@ -93,8 +93,8 @@ export function registerIPC(context: Context): void {
     return afterWrite(() => tasks.setPriority(value.ref, value.priority))
   })
   handle(channels.complete, input => {
-    const value = object(input); fields(value, ['ref', 'completed'])
-    const result = afterWrite(() => tasks.setCompleted(value.ref, value.completed))
+    const value = object(input); fields(value, ['ref', 'completed', 'confirmedDate'])
+    const result = afterWrite(() => tasks.setCompleted(value.ref, value.completed, value.confirmedDate))
     if (result.occurrence.status === 'completed') sideEffect(() => notifications.dismiss(result.occurrence.id))
     return result
   })

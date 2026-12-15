@@ -257,13 +257,56 @@ test('pause/resume/end preserve due history and user cancellation; no backlog is
   } finally { f.close() }
 })
 
+test('future recurring tasks require confirmation by preview and saved ID until local midnight', () => {
+  const f = fixture()
+  try {
+    const tomorrow = '2026-12-15'
+    f.setTime('2026-12-14', '18:04')
+    f.plan({ title: '喝水' })
+    const [first, second] = f.tasks.getDay(tomorrow).items
+    assert.equal(first.kind, 'preview')
+    assert.equal(second.kind, 'preview')
+
+    conflict(() => f.tasks.setCompleted(first.ref, true))
+    conflict(() => f.tasks.setCompleted(first.ref, true, '2026-12-16'))
+    assert.equal(saved(f.tasks.getDay(tomorrow)).length, 0)
+    const stored = f.tasks.setPriority(second.ref, 'urgent')
+    f.setTime('2026-12-14', '23:59')
+    conflict(() => f.tasks.setCompleted({ id: stored.id }, true))
+    assert.deepEqual(f.repository.get(stored.id), stored)
+    assert.equal(f.tasks.getDailyReport().items.length, 0)
+
+    f.setTime(tomorrow, '00:00')
+    f.tasks.coordinateDay()
+    assert.deepEqual(f.tasks.getDay(tomorrow).progress, { total: 2, completed: 0, percentage: 0 })
+    assert.equal(f.tasks.setCompleted(first.ref, true).after.completed, 1)
+    assert.equal(f.tasks.setCompleted({ id: stored.id }, true).allCompleted, true)
+  } finally { f.close() }
+})
+
+test('a previously completed future recurring task can be undone and needs fresh confirmation', () => {
+  const f = fixture()
+  try {
+    f.plan()
+    const [item] = saved(f.tasks.getDay(f.clock().today))
+    const completed = f.tasks.setCompleted({ id: item.id }, true).occurrence
+    f.setTime('2026-11-01')
+    assert.equal(f.tasks.setCompleted({ id: item.id }, true).occurrence.completedAtMs, completed.completedAtMs)
+    assert.equal(f.tasks.setCompleted({ id: item.id }, false).occurrence.status, 'pending')
+    conflict(() => f.tasks.setCompleted({ id: item.id }, true))
+    const early = f.tasks.setCompleted({ id: item.id }, true, item.scheduledDate)
+    assert.equal(early.occurrence.completedAtMs, f.clock().nowMs)
+    assert.equal(early.after.completed, 1)
+  } finally { f.close() }
+})
+
 test('future previews materialize only on commands and honor stale versions and cancelled source identities', () => {
   const f = fixture()
   try {
     const plan = f.plan()
     const preview = f.tasks.getDay('2026-11-03').items[0]
     assert.equal(preview.kind, 'preview')
-    const completed = f.tasks.setCompleted(preview.ref, true)
+    const completed = f.tasks.setCompleted(preview.ref, true, '2026-11-03')
     assert.equal(completed.before.total, 2)
     assert.equal(completed.after.total, 2)
     assert.equal(completed.allCompleted, false)

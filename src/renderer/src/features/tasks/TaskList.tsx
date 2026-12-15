@@ -8,6 +8,17 @@ export function itemKey(item: DayItem): string {
   return item.kind === 'saved' ? item.occurrence.id : `${item.ref.planId}/${item.ref.sourceDate}/${item.ref.slotId}`
 }
 
+function formatCompletion(completedAtMs: number, scheduledDate: string): string {
+  const completed = new Date(completedAtMs)
+  const time = completed.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const [year, month, day] = scheduledDate.split('-').map(Number)
+  const sameYear = completed.getFullYear() === year
+  if (sameYear && completed.getMonth() + 1 === month && completed.getDate() === day) return `${time} 完成`
+
+  const date = completed.toLocaleDateString('zh-CN', { year: sameYear ? undefined : 'numeric', month: 'long', day: 'numeric' })
+  return `${date} ${time} 完成`
+}
+
 function groupTodayTodos(rows: DayItem[], today: string) {
   const carryovers = new Map<string, DayItem[]>()
   const oneOff: DayItem[] = []
@@ -85,7 +96,7 @@ export function TaskList({ day, plans, tab, busy, pending, focusedId, onComplete
           {item.kind === 'preview' && <span>计划预览</span>}
           {!completed && showSourceDate && sourceDate !== value.scheduledDate && <span>原 {sourceDate.slice(5)}</span>}
           {!completed && !value.reminderEnabled && value.scheduledTime && <span>提醒关闭</span>}
-          {completed && item.kind === 'saved' && <span>{new Date(item.occurrence.completedAtMs!).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })} 完成</span>}
+          {completed && <span>{formatCompletion(item.occurrence.completedAtMs!, item.occurrence.scheduledDate)}</span>}
         </div>
         {day.kind === 'past' && recurring && !completed && <button className="move-task" disabled={locked} onClick={() => onMove(item)}>补做这次</button>}
       </div>

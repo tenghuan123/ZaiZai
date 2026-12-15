@@ -4,6 +4,7 @@ import type { DayItem, Priority, RepeatPlan } from '../../shared/tasks'
 import { useWorkspace } from './features/tasks/use-workspace'
 import { itemKey, TaskList } from './features/tasks/TaskList'
 import { DailyReportDialog } from './features/tasks/DailyReportDialog'
+import { EarlyCompletionDialog } from './features/tasks/EarlyCompletionDialog'
 import { DateNavigator, shiftDate } from './features/calendar/DateNavigator'
 import { PlanList } from './features/plans/PlanList'
 import { EndPlanDialog, TaskEditor } from './features/editor/TaskEditor'
@@ -44,6 +45,7 @@ export function App(): React.JSX.Element {
   const [petPreview, setPetPreview] = useState<PetAction>('idle')
   const [editor, setEditor] = useState<EditorTarget | null>(null)
   const [ending, setEnding] = useState<RepeatPlan | null>(null)
+  const [earlyCompletion, setEarlyCompletion] = useState<{ item: DayItem; button: HTMLButtonElement } | null>(null)
   const [busy, setBusy] = useState(new Set<string>())
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [completionCount, setCompletionCount] = useState(0)
@@ -156,10 +158,21 @@ export function App(): React.JSX.Element {
       }
     })
   }
-  async function complete(item: DayItem, completed: boolean): Promise<boolean> {
+  function requestCompletion(item: DayItem, desired: boolean, button: HTMLButtonElement): void {
+    if (!desired) { void complete(item, false); return }
+
+    const recurring = item.kind === 'preview' || item.occurrence.planId !== null
+    if (day?.kind === 'future' && recurring && !completion.pending.has(itemKey(item))) {
+      setEarlyCompletion({ item, button })
+      return
+    }
+    completion.toggle(item, button)
+  }
+
+  async function complete(item: DayItem, completed: boolean, confirmedDate?: string): Promise<boolean> {
     let saved = false
     await withBusy(itemKey(item), async () => {
-      const result = await command(() => api.tasks.setCompleted(item.ref, completed))
+      const result = await command(() => api.tasks.setCompleted(item.ref, completed, confirmedDate))
       saved = result.ok
       if (result.ok && result.value.changed) {
         const restoredToToday = item.kind === 'saved' && item.occurrence.scheduledDate !== result.value.occurrence.scheduledDate
@@ -261,7 +274,7 @@ export function App(): React.JSX.Element {
           onPaused={plan => { void withBusy(plan.id, async () => { const result = await command(() => api.plans.setPaused(plan.id, plan.state !== 'paused')); if (result.ok) say(result.value.state === 'paused' ? '计划已暂停，历史仍保留' : '计划已恢复，从现在继续安排') }) }}
           onEnd={plan => { setError(''); setEnding(plan) }} />
           : day && !loading ? <TaskList day={day} plans={workspace.plans} tab={tab} busy={busy} pending={completion.pending} focusedId={focusedId}
-            onComplete={(item, desired, button) => { if (desired) completion.toggle(item, button); else void complete(item, false) }} onEdit={editItem}
+            onComplete={requestCompletion} onEdit={editItem}
             onPriority={item => { void togglePriority(item) }} onRemove={item => { void remove(item) }} onMove={item => { void move(item) }} /> : <div className="empty-state"><p>{loading ? '正在读取这一天…' : '这一天暂时无法读取'}</p><button onClick={() => { void refresh() }}>重新读取</button></div>}
         {!past && <form className="quick-add" onSubmit={event => { event.preventDefault(); void quickAdd() }}>
           <div><input aria-label="新增待办" maxLength={120} placeholder={date === snapshot.today.date ? '添加新待办…' : '添加这一天的待办…'} value={title} disabled={busy.has('quick')} onChange={event => setTitle(event.target.value)} />
@@ -284,6 +297,11 @@ export function App(): React.JSX.Element {
       onClose={() => { setShowSettings(false); setError('') }} />}
     {showCalendar && <DateNavigator today={snapshot.today.date} selected={date} historyDates={workspace.historyDates} onSelect={selectDate} onClose={() => setShowCalendar(false)} />}
     {showReport && <DailyReportDialog onClose={() => setShowReport(false)} />}
+    {earlyCompletion && <EarlyCompletionDialog item={earlyCompletion.item} onCancel={() => setEarlyCompletion(null)}
+      onConfirm={confirmedDate => {
+        setEarlyCompletion(null)
+        completion.toggle(earlyCompletion.item, earlyCompletion.button, confirmedDate)
+      }} />}
     {editor && <TaskEditor key={editorKey(editor)} target={editor} now={now} today={snapshot.today.date} command={command} onClose={() => { setEditor(null); setError('') }} onReload={reloadEditor}
       onSaved={result => {
         const wasNew = editor.kind === 'new'

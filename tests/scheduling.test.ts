@@ -37,9 +37,11 @@ test('weekly plans filter today, future previews, materialization and inclusive 
     assert.equal(f.tasks.getDay('2026-11-03').items.length, 0)
     const friday = f.tasks.getDay('2026-11-06')
     assert.equal(friday.items.length, 2)
-    const materialized = f.tasks.setCompleted(friday.items[0].ref, true).occurrence
-    f.setTime('2026-11-06'); f.tasks.ensureToday()
+    assert.throws(() => f.tasks.setCompleted(friday.items[0].ref, true), AppError)
+    const materialized = f.tasks.setPriority(friday.items[0].ref, 'urgent')
+    f.setTime('2026-11-06', '08:00'); f.tasks.ensureToday()
     assert.equal(saved(f.tasks.getDay('2026-11-06')).length, 2)
+    assert.equal(f.tasks.setCompleted(friday.items[0].ref, true).occurrence.id, materialized.id)
     assert.equal(f.repository.get(materialized.id)?.status, 'completed')
     assert.equal(f.tasks.getDay('2026-11-09').items.length, 0)
   } finally { f.close() }

@@ -22,7 +22,7 @@ const desktop: DesktopAPI = {
     getDailyReport: () => invoke(channels.dailyReport),
     createOnce: input => invoke(channels.createOnce, input), updateOnce: input => invoke(channels.updateOnce, input),
     setPriority: (ref, priority) => invoke(channels.priority, { ref, priority }),
-    setCompleted: (ref, completed) => invoke(channels.complete, { ref, completed }),
+    setCompleted: (ref, completed, confirmedDate) => invoke(channels.complete, { ref, completed, confirmedDate }),
     removeOccurrence: ref => invoke(channels.remove, ref), moveToToday: ref => invoke(channels.move, ref)
   },
   plans: {
